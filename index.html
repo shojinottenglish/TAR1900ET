@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英単語 語源マップアプリ (完全版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gray-50 h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-indigo-700 text-white shadow-md z-10 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold flex items-center gap-2">
+                <i class="fas fa-project-diagram"></i> 英単語 語源探索アプリ <span class="text-xs bg-indigo-500 px-2 py-1 rounded ml-2">完全版</span>
+            </h1>
+            <div class="text-indigo-200 text-sm hidden md:block">
+                語源グループから体系的に英単語を学ぶ
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col md:flex-row max-w-7xl mx-auto w-full overflow-hidden">
+        
+        <!-- Sidebar: Roots List -->
+        <aside class="w-full md:w-1/3 lg:w-1/4 bg-white border-r border-gray-200 flex flex-col h-1/3 md:h-full">
+            <div class="p-4 border-b border-gray-200 bg-gray-50 shadow-sm z-10">
+                <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">語源（ルーツ）で絞り込み</h2>
+                <div class="relative">
+                    <input type="text" id="rootSearch" placeholder="語源・意味で検索..." 
+                        class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-inner">
+                    <i class="fas fa-search absolute left-3 top-2.5 text-gray-400"></i>
+                </div>
+                <div class="text-xs text-gray-400 mt-2 text-right" id="rootCountDisplay"></div>
+            </div>
+            <div id="rootsList" class="flex-1 overflow-y-auto p-2 scrollbar-hide bg-gray-50/50">
+                <!-- Roots will be populated here -->
+            </div>
+        </aside>
+
+        <!-- Main Content: Word List -->
+        <section class="w-full md:w-2/3 lg:w-3/4 flex flex-col h-2/3 md:h-full bg-white relative">
+            <!-- Top Bar in Main Content -->
+            <div class="p-4 md:p-6 border-b border-gray-200 bg-white z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div id="currentRootInfo" class="flex-1">
+                    <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2" id="rootTitle">
+                        <i class="fas fa-layer-group text-indigo-400 text-xl"></i> 左から語源を選択
+                    </h2>
+                    <p class="text-gray-500 mt-1 font-medium" id="rootMeaning">語源を選ぶと関連単語が表示されます。単語検索バーで全単語から検索も可能です。</p>
+                </div>
+                
+                <!-- Word Search -->
+                <div class="relative w-full md:w-64 shrink-0">
+                    <input type="text" id="wordSearch" placeholder="全単語から検索..." 
+                        class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 rounded-full shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                    <i class="fas fa-filter absolute left-3 top-2.5 text-indigo-400"></i>
+                </div>
+            </div>
+
+            <!-- Words Display Area -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-6 bg-gray-50">
+                <div id="wordsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                    <!-- Words will be populated here -->
+                </div>
+                
+                <!-- Empty State -->
+                <div id="emptyState" class="hidden h-full flex flex-col items-center justify-center text-gray-400">
+                    <i class="fas fa-search-minus text-5xl mb-4 text-gray-300"></i>
+                    <p class="text-lg">該当する単語が見つかりません</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 語源・意味ポップアップモーダル -->
+    <div id="wordModal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <!-- 背景のオーバーレイ -->
+        <div class="absolute inset-0 bg-black bg-opacity-40 backdrop-blur-sm transition-opacity" onclick="closeWordModal()"></div>
+        
+        <!-- モーダルコンテンツ -->
+        <div class="bg-white rounded-2xl shadow-2xl z-10 w-11/12 max-w-md overflow-hidden transform transition-all flex flex-col max-h-[90vh]">
+            <!-- ヘッダー -->
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-5 flex justify-between items-center text-white shadow-inner">
+                <h3 id="modalWord" class="text-3xl font-bold tracking-wide"></h3>
+                <button onclick="closeWordModal()" class="text-white/70 hover:text-white transition-colors bg-white/10 hover:bg-white/20 rounded-full w-8 h-8 flex items-center justify-center">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+            
+            <!-- ボディ -->
+            <div class="p-6 overflow-y-auto bg-gray-50 flex-1">
+                <!-- 語源情報 -->
+                <div class="mb-5 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <i class="fas fa-project-diagram text-indigo-400"></i> 構成ルーツ
+                    </h4>
+                    <div class="flex items-start gap-3">
+                        <div class="bg-indigo-50 text-indigo-600 rounded-lg p-2 mt-1">
+                            <i class="fas fa-puzzle-piece text-xl"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                <span id="modalRoot" class="font-bold text-gray-800 text-lg"></span>
+                                <span id="modalCategory" class="text-[10px] font-bold px-2 py-0.5 rounded border"></span>
+                            </div>
+                            <p id="modalRootMeaning" class="text-indigo-700 font-semibold"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 意味・コアイメージ -->
+                <div class="mb-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-2">
+                        <i class="fas fa-lightbulb text-amber-400"></i> コアイメージ
+                    </h4>
+                    <p class="text-gray-600 text-sm leading-relaxed">
+                        この単語の根底には <span class="font-bold text-indigo-600 bg-indigo-50 px-1 rounded" id="modalHighlightMeaning"></span> というニュアンスが含まれています。丸暗記ではなく、このイメージを起点に意味を連想してみてください。
+                    </p>
+                </div>
+
+                <!-- 辞書リンク -->
+                <div>
+                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <i class="fas fa-book text-emerald-400"></i> 詳しい意味・語源を調べる
+                    </h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <a id="linkWeblio" href="#" target="_blank" class="flex items-center justify-center gap-2 bg-white border border-gray-300 hover:border-indigo-400 hover:text-indigo-600 text-gray-700 py-2.5 px-4 rounded-xl text-sm font-bold transition-all shadow-sm">
+                            Weblio辞書 <i class="fas fa-external-link-alt text-xs opacity-50"></i>
+                        </a>
+                        <a id="linkEtymonline" href="#" target="_blank" class="flex items-center justify-center gap-2 bg-white border border-gray-300 hover:border-indigo-400 hover:text-indigo-600 text-gray-700 py-2.5 px-4 rounded-xl text-sm font-bold transition-all shadow-sm">
+                            Etymonline <i class="fas fa-external-link-alt text-xs opacity-50"></i>
+                        </a>
+                        <a id="linkWiktionary" href="#" target="_blank" class="flex items-center justify-center gap-2 bg-white border border-gray-300 hover:border-indigo-400 hover:text-indigo-600 text-gray-700 py-2.5 px-4 rounded-xl text-sm font-bold transition-all shadow-sm">
+                            Wiktionary <i class="fas fa-external-link-alt text-xs opacity-50"></i>
+                        </a>
+                        <a id="linkGogen" href="#" target="_blank" class="flex items-center justify-center gap-2 bg-white border border-gray-300 hover:border-indigo-400 hover:text-indigo-600 text-gray-700 py-2.5 px-4 rounded-xl text-sm font-bold transition-all shadow-sm">
+                            語源英和辞典 <i class="fas fa-external-link-alt text-xs opacity-50"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 完全版 データ定義 (ユーザー提供の全分類を網羅) ---
+        const etymologyData = [
+            // 1. ラテン語・ギリシャ語系の主要な語根
+            { root: "sta, stit, sist", category: "ラテン語系", meaning: "立つ、立てる", words: ["exist", "consist", "insist", "resist", "assist", "stable", "status", "constant", "obstacle", "substitute", "constitute", "instance", "estate", "establish", "static", "statistics", "contrast", "standard", "destination", "institution", "state", "statement"] },
+            { root: "fac, fec, fic", category: "ラテン語系", meaning: "作る、行う", words: ["affect", "effect", "defect", "artificial", "facility", "manufacture", "perfect", "surface", "feature", "profit", "benefit", "sacrifice", "deficit", "efficient", "official", "fashion", "infect", "faculty", "fiction"] },
+            { root: "ceiv, cept, cap", category: "ラテン語系", meaning: "つかむ、取る", words: ["accept", "concept", "capture", "capacity", "capable", "anticipate", "participate", "perceive", "deceive", "occupy", "recipe", "recipient", "susceptible", "except", "capital"] },
+            { root: "spect, spic, spec", category: "ラテン語系", meaning: "見る", words: ["species", "specific", "specimen", "respect", "aspect", "prospect", "suspect", "inspect", "expect", "despise", "despite", "conspicuous", "speculate", "spectator", "perspective"] },
+            { root: "tend, tens, tent", category: "ラテン語系", meaning: "伸ばす、向ける", words: ["tend", "extend", "intend", "pretend", "tense", "attend", "attention", "content", "intense", "potential", "extent"] },
+            { root: "duc, duct", category: "ラテン語系", meaning: "導く", words: ["produce", "reduce", "induce", "deduce", "conduct", "educate", "introduce", "product", "deduct"] },
+            { root: "dict, dic", category: "ラテン語系", meaning: "言う", words: ["dictate", "predict", "indicate", "contradict", "addict", "dedicate", "index", "dictionary"] },
+            { root: "port", category: "ラテン語系", meaning: "運ぶ", words: ["transport", "import", "export", "proportion", "opportunity", "support", "portable"] },
+            { root: "mit, miss", category: "ラテン語系", meaning: "送る", words: ["commit", "submit", "transmit", "dismiss", "mission", "permit", "admit", "emit", "promise", "compromise"] },
+            { root: "form", category: "ラテン語系", meaning: "形", words: ["transform", "reform", "conform", "formation", "formula", "format", "perform", "uniform"] },
+            { root: "tract", category: "ラテン語系", meaning: "引く", words: ["attract", "distract", "extract", "contract", "abstract", "trace", "track", "trait", "retreat", "portray"] },
+            { root: "vis, vid", category: "ラテン語系", meaning: "見る", words: ["visible", "visual", "provide", "revise", "divide", "evidence", "view", "interview", "survey", "device", "advise", "obvious"] },
+            { root: "fer", category: "ラテン語系", meaning: "運ぶ", words: ["refer", "prefer", "infer", "transfer", "suffer", "differ", "conference", "offer", "fertile", "interfere"] },
+            { root: "vers, vert", category: "ラテン語系", meaning: "向く、回る", words: ["reverse", "converse", "controversy", "convert", "divert", "version", "vertical", "diverse", "diversity", "universal", "divorce", "adverse", "universe"] },
+            { root: "grad, gress", category: "ラテン語系", meaning: "歩む、段階", words: ["gradual", "progress", "aggressive", "congress", "ingredient", "degree", "graduate", "undergraduate"] },
+            { root: "gen", category: "ラテン語系", meaning: "生まれる、種", words: ["generate", "gene", "genuine", "generous", "gender", "indigenous", "general", "genius", "gentle", "oxygen"] },
+            { root: "pos, pon", category: "ラテン語系", meaning: "置く", words: ["compose", "dispose", "expose", "impose", "oppose", "propose", "suppose", "postpone", "deposit", "positive", "purpose", "opponent", "component", "posture", "position"] },
+            { root: "mov, mot", category: "ラテン語系", meaning: "動く", words: ["move", "motion", "promote", "emotion", "motor", "remote", "motive", "moment", "remove"] },
+            { root: "ced, cess", category: "ラテン語系", meaning: "行く、ゆずる", words: ["proceed", "exceed", "succeed", "precede", "concede", "access", "excess", "process", "ancestor", "recession", "recess", "necessary", "predecessor"] },
+            { root: "pel, puls", category: "ラテン語系", meaning: "推す、駆り立てる", words: ["compel", "expel", "impulse", "repel", "appeal", "pulse", "compulsory"] },
+            { root: "tain, ten", category: "ラテン語系", meaning: "保つ", words: ["contain", "retain", "maintain", "sustain", "obtain", "entertain", "content", "continuous", "tenant", "attain"] },
+            { root: "clud, clus", category: "ラテン語系", meaning: "閉じる", words: ["include", "exclude", "conclude", "disclose", "enclose", "cluster"] },
+            { root: "sequ, secut", category: "ラテン語系", meaning: "続く", words: ["sequence", "consequence", "subsequent", "execute", "pursue", "sue"] },
+            { root: "scrib, script", category: "ラテン語系", meaning: "書く", words: ["describe", "prescribe", "subscribe", "script", "manuscript"] },
+            { root: "ven, vent", category: "ラテン語系", meaning: "来る", words: ["invent", "prevent", "event", "advent", "convention", "convenient", "revenue", "venture", "intervene", "eventually"] },
+            { root: "struct", category: "ラテン語系", meaning: "築く", words: ["structure", "construct", "instruct", "destroy", "instrument", "infrastructure", "instruction"] },
+            { root: "val, vail", category: "ラテン語系", meaning: "価値、強い", words: ["value", "valid", "evaluate", "prevail", "equivalent", "available", "invalid"] },
+            { root: "cur, curs", category: "ラテン語系", meaning: "走る", words: ["current", "occur", "currency", "curriculum", "accurate", "secure", "cure", "curious", "excursion"] },
+            { root: "flu, fluct", category: "ラテン語系", meaning: "流れる", words: ["flow", "fluent", "fluid", "influence", "fluctuate", "flush"] },
+            { root: "fin", category: "ラテン語系", meaning: "終わる、限界", words: ["finish", "final", "define", "confine", "infinite", "definite", "financial"] },
+            { root: "part", category: "ラテン語系", meaning: "分ける", words: ["partial", "proportion", "particle", "participate", "depart", "department", "particular"] },
+            { root: "sign", category: "ラテン語系", meaning: "しるし", words: ["sign", "signal", "signature", "significant", "assign", "resign", "design", "designate"] },
+            { root: "vol", category: "ラテン語系", meaning: "巻く", words: ["evolve", "involve", "revolve", "volume", "revolution", "voluntary"] },
+            { root: "press", category: "ラテン語系", meaning: "押す", words: ["pressure", "impress", "express", "depress", "suppress", "oppress", "depression"] },
+            { root: "ply, plic, plex", category: "ラテン語系", meaning: "折り重ねる", words: ["complicate", "apply", "imply", "supply", "multiply", "complex", "explicit", "implicit", "display", "employ", "exploit", "reply"] },
+            { root: "nat", category: "ラテン語系", meaning: "生まれる", words: ["native", "nation", "innate", "nature", "nationality"] },
+            { root: "cogn, gno, no", category: "ラテン語系", meaning: "知る", words: ["recognize", "cognitive", "ignore", "noble", "diagnose", "notice", "notify", "notion", "acknowledge"] },
+            { root: "mod", category: "ラテン語系", meaning: "型、測る", words: ["model", "mode", "modern", "modify", "modest", "accommodate", "commodity"] },
+            { root: "sens, sent", category: "ラテン語系", meaning: "感じる", words: ["sense", "sensible", "sensitive", "sensation", "sensory", "consensus", "consent", "sentiment", "resent"] },
+            { root: "cid, cis", category: "ラテン語系", meaning: "切る、落ちる", words: ["decide", "suicide", "incident", "accident", "coincide", "precise", "concise", "pesticide", "decision"] },
+            { root: "cre, cret", category: "ラテン語系", meaning: "育つ", words: ["create", "increase", "decrease", "concrete", "creature", "crop", "creative"] },
+            { root: "cord", category: "ラテン語系", meaning: "心", words: ["accord", "core", "courage", "encourage", "discourage", "record"] },
+            { root: "clin", category: "ラテン語系", meaning: "傾く", words: ["decline", "incline", "clinic"] },
+            { root: "equ", category: "ラテン語系", meaning: "等しい", words: ["equal", "equivalent", "adequate", "inequality", "equation"] },
+            { root: "fund, found", category: "ラテン語系", meaning: "底", words: ["found", "foundation", "fundamental", "fund", "profound"] },
+            { root: "hab, hib", category: "ラテン語系", meaning: "持つ", words: ["habit", "habitat", "inhabit", "exhibit", "prohibit", "inhibit"] },
+            { root: "lect, leg", category: "ラテン語系", meaning: "選ぶ、集める、読む", words: ["collect", "elect", "select", "lecture", "legend", "legal", "legitimate", "privilege", "colleague", "logic", "dialect"] },
+            { root: "loc", category: "ラテン語系", meaning: "場所", words: ["locate", "local", "allocate", "location"] },
+            { root: "man", category: "ラテン語系", meaning: "手", words: ["manage", "manual", "manufacture", "manipulate", "manuscript", "manner"] },
+            { root: "men, ment", category: "ラテン語系", meaning: "心", words: ["mental", "mention", "mind", "remind", "memory", "comment"] },
+            { root: "min", category: "ラテン語系", meaning: "小さい、突き出る", words: ["minor", "minimum", "minister", "diminish", "prominent", "minute"] },
+            { root: "pend, pens", category: "ラテン語系", meaning: "吊るす、はかる", words: ["depend", "suspend", "pension", "compensate", "expense", "spend", "dispense"] },
+            { root: "ple, plet", category: "ラテン語系", meaning: "満たす", words: ["complete", "supply", "supplement", "implement", "ample", "plenty", "accomplish"] },
+            { root: "reg, rect", category: "ラテン語系", meaning: "まっすぐ、支配", words: ["direct", "correct", "regular", "regulate", "regime", "region", "royal", "rigid", "rule"] },
+            { root: "rupt", category: "ラテン語系", meaning: "破れる", words: ["erupt", "disrupt", "interrupt", "bankrupt", "corrupt", "abrupt", "routine"] },
+            { root: "serv", category: "ラテン語系", meaning: "保つ、仕える", words: ["reserve", "preserve", "observe", "deserve", "conservative", "conserve"] },
+            { root: "strict, strain", category: "ラテン語系", meaning: "結ぶ", words: ["strict", "restrict", "district", "strain", "restrain", "constrain", "stress", "distress"] },
+            { root: "tact, tang", category: "ラテン語系", meaning: "触れる", words: ["contact", "intact", "attach", "attack", "taste", "tackle", "tactic"] },
+            { root: "termin", category: "ラテン語系", meaning: "限界", words: ["term", "determine", "terminal"] },
+            { root: "solv, solu", category: "ラテン語系", meaning: "解く", words: ["solve", "dissolve", "resolve", "absolute"] },
+            { root: "pass, pat", category: "ラテン語系", meaning: "耐える・感じる", words: ["passion", "patient", "sympathy", "empathy", "compassion", "passive", "compatible"] },
+            { root: "sid, sess", category: "ラテン語系", meaning: "座る", words: ["resident", "president", "session", "possess", "assess", "obsess", "subsidy"] },
+            { root: "dom", category: "ラテン語系", meaning: "家・支配する", words: ["domestic", "dominate", "domain"] },
+            { root: "ped, pod", category: "ラテン語系", meaning: "足", words: ["pedestrian", "expedition", "impede"] },
+            { root: "sci", category: "ラテン語系", meaning: "知る", words: ["science", "conscious", "conscience"] },
+            { root: "tort", category: "ラテン語系", meaning: "ねじる", words: ["distort", "torture", "torment"] },
+            { root: "vac, van", category: "ラテン語系", meaning: "空っぽ", words: ["vacant", "vacuum", "vanish", "vain"] },
+            { root: "voc, vok", category: "ラテン語系", meaning: "呼ぶ", words: ["vocal", "vocabulary", "advocate", "provoke", "evoke"] },
+
+            // 2. ギリシャ語由来の学術的・専門的語根群
+            { root: "bio", category: "ギリシャ語系", meaning: "生命", words: ["biological", "biography", "antibiotic", "microbe"] },
+            { root: "phys", category: "ギリシャ語系", meaning: "自然", words: ["physical", "physician"] },
+            { root: "psych", category: "ギリシャ語系", meaning: "心", words: ["psychology", "psychiatrist"] },
+            { root: "eco", category: "ギリシャ語系", meaning: "家・環境", words: ["ecology", "economy"] },
+            { root: "techno", category: "ギリシャ語系", meaning: "技術", words: ["technology", "technique"] },
+            { root: "dem", category: "ギリシャ語系", meaning: "人々", words: ["democracy", "demographic", "epidemic"] },
+            { root: "chron", category: "ギリシャ語系", meaning: "時間", words: ["chronic"] },
+            { root: "meter", category: "ギリシャ語系", meaning: "測る", words: ["measure", "dimension", "geometry", "thermometer"] },
+            { root: "path", category: "ギリシャ語系", meaning: "感情・病気", words: ["sympathy", "empathy", "pathology"] },
+            { root: "arch", category: "ギリシャ語系", meaning: "支配・始まり", words: ["architecture", "archaeology", "archive", "monarch"] },
+            { root: "aster, astro", category: "ギリシャ語系", meaning: "星", words: ["asteroid", "astronomy", "disaster", "desire"] },
+            { root: "the", category: "ギリシャ語系", meaning: "神", words: ["theory", "theology", "enthusiasm"] },
+
+            // --- 追加: 接頭辞（Prefix）系グループ ---
+            { root: "con, com, co", category: "接頭辞系", meaning: "共に、完全に", words: ["concern", "consider", "compare", "complete", "contact", "connect", "complex", "conduct", "contribute", "contrast", "colleague", "consequence", "convince", "complain", "combine", "conclude", "compete", "consist", "comfort", "contemporary", "contrary", "concentrate", "construct", "confirm", "cooperate", "correspond", "compose", "confront", "consult", "coordinate", "collision", "conform", "confess", "conceive", "collide", "coincide", "contemplate", "constrain", "contend", "commerce"] },
+            { root: "re", category: "接頭辞系", meaning: "再び、後ろへ、反対に", words: ["require", "reduce", "relate", "realize", "research", "reason", "recent", "refer", "recognize", "remove", "relax", "reward", "revolution", "release", "rely", "refuse", "repeat", "recall", "resident", "recommend", "remind", "repair", "review", "request", "recover", "route", "reserve", "resource", "react", "rent", "retrieve", "refine", "remedy", "reception", "regain", "refrain", "reassure", "resort", "reinforce", "retreat", "retail", "reverse", "reform", "retire", "rebel", "reconcile"] },
+            { root: "ex, e", category: "接頭辞系", meaning: "外へ、すっかり", words: ["exist", "experiment", "evidence", "express", "establish", "economy", "emotion", "essential", "eventually", "estimate", "explore", "expose", "expand", "extend", "extract", "exclude", "exceed", "execute", "exhibit", "exhaust", "export", "expense", "exception", "extreme", "extra", "emerge", "emit", "erase", "erupt", "evaluate", "evolve", "eliminate", "encounter", "ensure", "enhance", "enforce", "engage"] },
+            { root: "in, im, en", category: "接頭辞系", meaning: "中に、上に、否定", words: ["include", "involve", "influence", "individual", "industry", "income", "instance", "indicate", "ignore", "identify", "imagine", "improve", "impact", "image", "import", "impress", "imply", "immediate", "immense", "immune", "encourage", "environment", "entire", "enable", "engage", "ensure", "enhance", "enforce", "encounter", "entertain"] },
+            { root: "pro, pre", category: "接頭辞系", meaning: "前へ、あらかじめ", words: ["produce", "project", "process", "provide", "propose", "protect", "prove", "profit", "progress", "promote", "promise", "proportion", "prospect", "profound", "prompt", "pronounce", "prepare", "prevent", "predict", "prefer", "previous", "present", "president", "pressure", "precise", "precious", "prey", "preserve"] },
+            { root: "de", category: "接頭辞系", meaning: "下へ、離れて、完全に", words: ["decide", "describe", "design", "depend", "demand", "decline", "decrease", "define", "deliver", "deny", "derive", "deserve", "desire", "destroy", "detect", "determine", "develop", "device", "devote", "debate", "decade", "decay", "deceive", "declare", "decorate", "defeat", "defend", "deficit", "delay", "delight", "depress", "deprive", "descend", "despite", "destiny", "detail"] },
+            { root: "sub, sup, sur", category: "接頭辞系", meaning: "下、副、～に代わって", words: ["subject", "substance", "substitute", "subtle", "suburb", "submit", "subscribe", "subsequent", "subsidy", "supply", "support", "suppose", "suppress", "surface", "survive", "surround", "survey", "surpass", "surplus", "surrender", "surgery"] },
+            { root: "ad, a, ac, ap", category: "接頭辞系", meaning: "～へ、～に向かって", words: ["allow", "affect", "avoid", "approach", "achieve", "apply", "account", "access", "aspect", "attitude", "active", "attend", "attract", "adapt", "assume", "assist", "associate", "attempt", "attack", "attach", "attain", "appoint", "appear", "appeal", "apologize", "apparent", "appetite", "appreciate", "approve", "arrive", "arrest", "arrange", "arouse", "arise", "accompany", "accomplish", "accumulate", "accurate", "accuse", "accustom"] },
+
+            // --- 追加: 接尾辞（Suffix）系グループ ---
+            { root: "-able, -ible", category: "接尾辞系", meaning: "～できる、～に適した（形容詞化）", words: ["available", "capable", "comfortable", "possible", "visible", "terrible", "sensible", "flexible", "responsible", "valuable", "reasonable", "acceptable", "predictable", "reliable", "sustainable", "inevitable", "vulnerable", "eligible", "plausible", "compatible", "edible", "incredible"] },
+            { root: "-tion, -sion", category: "接尾辞系", meaning: "動作、状態、結果（名詞化）", words: ["situation", "action", "condition", "position", "function", "population", "nation", "attention", "information", "education", "communication", "organization", "tradition", "addition", "competition", "direction", "solution", "production", "relation", "decision", "version", "vision", "conclusion", "discussion", "impression", "expression", "profession", "session", "passion", "mission"] },
+            { root: "-ment", category: "接尾辞系", meaning: "動作、結果、手段（名詞化）", words: ["environment", "statement", "experiment", "department", "government", "development", "management", "agreement", "argument", "movement", "treatment", "equipment", "document", "instrument", "monument", "payment", "punishment", "requirement", "settlement", "investment"] },
+            { root: "-ate", category: "接尾辞系", meaning: "～にする、特徴がある（動詞・形容詞等化）", words: ["create", "evaluate", "indicate", "generate", "operate", "participate", "estimate", "demonstrate", "illustrate", "concentrate", "investigate", "calculate", "eliminate", "anticipate", "regulate", "accommodate", "incorporate", "appropriate", "accurate", "adequate", "candidate", "climate", "estate"] },
+
+            // 3. ゲルマン語（古英語）系の基礎単語群
+            { root: "ゲルマン系: 動詞群", category: "ゲルマン語系", meaning: "動作・状態の基本", words: ["own", "mean", "allow", "bear", "deal", "avoid", "wonder", "draw", "waste", "spread", "prepare", "gain", "achieve", "share", "store", "treat", "prove", "guess", "hide", "doubt", "wind", "satisfy", "desire", "succeed", "bother", "rent", "breed", "stretch", "puzzle", "crash", "cope", "wipe", "sweep", "chew", "swallow", "slip", "load", "wander", "float", "pour", "shrink", "grab", "retain", "bob", "lean", "bump", "fold", "hesitate", "pump", "mount", "stare", "quit", "bet", "bind", "betray", "leak", "smash", "bounce", "sprawl", "converse", "frown", "sneeze", "blur", "plug", "suck", "mock", "tease", "soothe", "stain", "shun", "stumble", "flush", "roar", "haunt", "fetch"] },
+            { root: "ゲルマン系: 自然・物質", category: "ゲルマン語系", meaning: "自然・環境・身体", words: ["environment", "species", "wind", "crop", "soil", "desert", "fossil", "mammal", "landscape", "tribe", "organ", "substance", "grain", "harvest", "predator", "trap", "trick", "boundary", "habitat", "shelter", "frame", "virus", "flesh", "limb", "odor", "laundry", "tide", "moisture", "flame", "timber", "barrel", "thread", "cabinet", "basin", "erosion", "hay", "pollen", "hive", "irrigation", "weed", "root", "stem", "fiber", "scent", "beverage", "debris", "bug", "fraction", "index", "clay", "ash", "dust", "ray", "shade"] },
+            { root: "ゲルマン系: 社会・概念", category: "ゲルマン語系", meaning: "人間関係・社会", words: ["company", "interest", "skill", "matter", "view", "thought", "knowledge", "memory", "practice", "benefit", "theory", "issue", "role", "rule", "tool", "fellow", "candidate", "stereotype", "route", "disorder", "mood", "myth", "client", "colony", "statistics", "welfare", "contract", "logic", "minimum", "exception", "clue", "bond", "bias", "discount", "fault", "opportunity", "task", "trade", "figure", "cell", "image", "phrase", "damage", "impact", "detail", "feature", "function", "item", "income", "attitude", "site", "aspect", "structure", "habit", "link", "instance"] },
+            { root: "ゲルマン系: 形容詞群", category: "ゲルマン語系", meaning: "性質・状態・程度", words: ["appropriate", "likely", "possible", "common", "certain", "similar", "recent", "major", "particular", "various", "native", "due", "blank", "ancient", "correct", "rare", "extreme", "actual", "willing", "urban", "obvious", "moral", "ordinary", "equal", "previous", "FALSE", "legal", "independent", "vast", "extra", "entire", "familiar", "odd", "unknown", "superior", "sensitive", "violent", "virtual", "severe", "enormous", "convenient", "typical", "mass", "explicit", "shallow", "awkward", "obese", "pregnant", "intimate", "sheer", "prone", "fluent", "eager", "pure", "royal", "guilty", "plain", "subtle", "primitive", "casual", "generous", "optimistic", "rough", "harsh", "deaf", "genuine", "manual", "prompt", "mutual", "neutral", "awful", "cruel", "fake", "vulnerable", "urgent"] }
+        ];
+
+        // --- STREAMING_CHUNK:Application State and DOM Elements ---
+        let currentRootIndex = null;
+        let rootSearchQuery = '';
+        let wordSearchQuery = '';
+
+        const rootsListEl = document.getElementById('rootsList');
+        const wordsGridEl = document.getElementById('wordsGrid');
+        const rootTitleEl = document.getElementById('rootTitle');
+        const rootMeaningEl = document.getElementById('rootMeaning');
+        const emptyStateEl = document.getElementById('emptyState');
+        const rootSearchEl = document.getElementById('rootSearch');
+        const wordSearchEl = document.getElementById('wordSearch');
+        const rootCountDisplay = document.getElementById('rootCountDisplay');
+
+        // --- STREAMING_CHUNK:Initialization and Event Listeners ---
+        function init() {
+            // 単語をアルファベット順にソート、重複排除
+            etymologyData.forEach(item => {
+                item.words = [...new Set(item.words)]; // 重複削除
+                item.words.sort((a, b) => a.localeCompare(b));
+            });
+            renderRoots();
+            
+            rootSearchEl.addEventListener('input', (e) => {
+                rootSearchQuery = e.target.value.toLowerCase();
+                renderRoots();
+            });
+
+            wordSearchEl.addEventListener('input', (e) => {
+                wordSearchQuery = e.target.value.toLowerCase();
+                // 検索入力がある場合は「全単語検索」モードへ
+                if (wordSearchQuery.length > 0) {
+                    currentRootIndex = null; // 選択状態を解除
+                    renderRoots(); // サイドバーの選択UIをリセット
+                    renderAllWordsSearch();
+                } else {
+                    // 検索が空になったら、選択状態がなければ空表示
+                    if (currentRootIndex !== null) {
+                        renderWords();
+                    } else {
+                        resetMainContent();
+                    }
+                }
+            });
+        }
+
+        // --- STREAMING_CHUNK:Rendering the Sidebar (Roots List) ---
+        function renderRoots() {
+            rootsListEl.innerHTML = '';
+            
+            const filteredData = etymologyData.filter(item => 
+                item.root.toLowerCase().includes(rootSearchQuery) || 
+                item.meaning.includes(rootSearchQuery) ||
+                item.category.includes(rootSearchQuery)
+            );
+
+            rootCountDisplay.textContent = `全 ${filteredData.length} グループ`;
+
+            if(filteredData.length === 0) {
+                rootsListEl.innerHTML = '<div class="p-4 text-center text-gray-500"><i class="fas fa-ghost text-2xl mb-2"></i><p>見つかりません</p></div>';
+                return;
+            }
+
+            filteredData.forEach((item) => {
+                const index = etymologyData.indexOf(item);
+                const isActive = currentRootIndex === index;
+                
+                let categoryColor = 'text-indigo-600 bg-indigo-50 border-indigo-200';
+                if(item.category === 'ギリシャ語系') categoryColor = 'text-emerald-600 bg-emerald-50 border-emerald-200';
+                if(item.category === 'ゲルマン語系') categoryColor = 'text-amber-600 bg-amber-50 border-amber-200';
+                // 追加: 接頭辞と接尾辞の色分け
+                if(item.category === '接頭辞系') categoryColor = 'text-blue-600 bg-blue-50 border-blue-200';
+                if(item.category === '接尾辞系') categoryColor = 'text-purple-600 bg-purple-50 border-purple-200';
+
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left p-3 mb-2 rounded-lg transition-all duration-200 group border ${isActive ? 'bg-white border-indigo-500 shadow-md ring-1 ring-indigo-500' : 'bg-white border-gray-200 hover:border-indigo-300 hover:shadow-sm'}`;
+                
+                btn.innerHTML = `
+                    <div class="flex justify-between items-start mb-1">
+                        <span class="font-bold text-gray-800 text-sm md:text-base ${isActive ? 'text-indigo-700' : ''}">【${item.root}】</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${categoryColor}">${item.category}</span>
+                    </div>
+                    <div class="text-sm text-gray-600 font-medium">${item.meaning}</div>
+                    <div class="text-xs text-gray-400 mt-2 text-right"><i class="fas fa-layer-group"></i> ${item.words.length} words</div>
+                `;
+                
+                btn.onclick = () => selectRoot(index);
+                rootsListEl.appendChild(btn);
+            });
+        }
+
+        // --- STREAMING_CHUNK:Handling Root Selection ---
+        function selectRoot(index) {
+            currentRootIndex = index;
+            const data = etymologyData[index];
+            
+            // カテゴリに応じたアイコン
+            let icon = 'fa-layer-group';
+            if(data.category === 'ギリシャ語系') icon = 'fa-landmark';
+            if(data.category === 'ゲルマン語系') icon = 'fa-tree';
+            // 追加: 接頭辞と接尾辞のアイコン
+            if(data.category === '接頭辞系') icon = 'fa-arrow-right-to-bracket';
+            if(data.category === '接尾辞系') icon = 'fa-arrow-right-from-bracket';
+
+            rootTitleEl.innerHTML = `<i class="fas ${icon} text-indigo-500 mr-2"></i>【${data.root}】`;
+            rootMeaningEl.innerHTML = `<span class="font-bold text-gray-700">意味・イメージ:</span> ${data.meaning} <span class="ml-2 text-xs bg-gray-200 px-2 py-1 rounded text-gray-600">${data.category}</span>`;
+            
+            // 検索クエリをリセット
+            wordSearchQuery = '';
+            wordSearchEl.value = '';
+            
+            renderRoots(); // 選択状態のUI更新
+            renderWords();
+        }
+
+        // --- STREAMING_CHUNK:Rendering Words for selected root ---
+        function renderWords() {
+            if (currentRootIndex === null) return;
+            const data = etymologyData[currentRootIndex];
+            displayWordsGrid(data.words.map(w => ({ word: w, root: data.root, meaning: data.meaning })));
+        }
+
+        // --- STREAMING_CHUNK:Global Search functionality ---
+        function renderAllWordsSearch() {
+            rootTitleEl.innerHTML = `<i class="fas fa-search text-indigo-500 mr-2"></i> 全単語から検索: "${wordSearchQuery}"`;
+            rootMeaningEl.textContent = "すべてのグループから一致する単語を表示しています。";
+            
+            let allMatchedWords = [];
+            
+            etymologyData.forEach(group => {
+                group.words.forEach(word => {
+                    if (word.toLowerCase().includes(wordSearchQuery)) {
+                        allMatchedWords.push({
+                            word: word,
+                            root: group.root,
+                            meaning: group.meaning,
+                            category: group.category
+                        });
+                    }
+                });
+            });
+
+            // 単語名でアルファベット順にソート
+            allMatchedWords.sort((a, b) => a.word.localeCompare(b.word));
+            displayWordsGrid(allMatchedWords, true);
+        }
+
+        function resetMainContent() {
+             rootTitleEl.innerHTML = `<i class="fas fa-layer-group text-indigo-400 text-xl"></i> 左から語源を選択`;
+             rootMeaningEl.textContent = "語源を選ぶと関連単語が表示されます。単語検索バーで全単語から検索も可能です。";
+             wordsGridEl.innerHTML = '';
+             emptyStateEl.classList.remove('hidden');
+        }
+
+        // --- STREAMING_CHUNK:Helper function to display cards in grid ---
+        function displayWordsGrid(wordsArray, showRootBadge = false) {
+            wordsGridEl.innerHTML = '';
+            
+            if (wordsArray.length === 0) {
+                emptyStateEl.classList.remove('hidden');
+            } else {
+                emptyStateEl.classList.add('hidden');
+                wordsArray.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-indigo-400 hover:ring-2 hover:ring-indigo-100 transition-all duration-200 flex flex-col justify-center relative overflow-hidden group cursor-pointer';
+                    
+                    // 単語表示
+                    let innerHTML = `<span class="font-bold text-gray-800 text-lg md:text-xl break-words relative z-10 group-hover:text-indigo-700 transition-colors">${item.word}</span>`;
+                    
+                    // 検索時のみ、どのグループに属しているかバッジを表示
+                    if (showRootBadge) {
+                        innerHTML += `
+                            <div class="mt-3 pt-2 border-t border-gray-100 w-full relative z-10">
+                                <span class="inline-block text-[10px] bg-gray-100 text-gray-600 px-2 py-1 rounded-md truncate max-w-full group-hover:bg-indigo-50 group-hover:text-indigo-600 transition-colors">
+                                    【${item.root}】${item.meaning}
+                                </span>
+                            </div>
+                        `;
+                    }
+                    
+                    card.innerHTML = innerHTML;
+
+                    // カテゴリ情報を取得してモーダルに渡す
+                    const category = item.category || etymologyData.find(d => d.root === item.root)?.category || '';
+                    card.onclick = () => openWordModal(item.word, item.root, item.meaning, category);
+
+                    wordsGridEl.appendChild(card);
+                });
+            }
+        }
+
+        // --- STREAMING_CHUNK:Modal Functionality ---
+        const modalEl = document.getElementById('wordModal');
+        const modalWordEl = document.getElementById('modalWord');
+        const modalRootEl = document.getElementById('modalRoot');
+        const modalRootMeaningEl = document.getElementById('modalRootMeaning');
+        const modalCategoryEl = document.getElementById('modalCategory');
+        const modalHighlightMeaningEl = document.getElementById('modalHighlightMeaning');
+        const linkWeblioEl = document.getElementById('linkWeblio');
+        const linkEtymonlineEl = document.getElementById('linkEtymonline');
+        const linkWiktionaryEl = document.getElementById('linkWiktionary');
+        const linkGogenEl = document.getElementById('linkGogen');
+
+        function openWordModal(word, root, meaning, category) {
+            modalWordEl.textContent = word;
+            modalRootEl.textContent = `【${root}】`;
+            modalRootMeaningEl.textContent = `意味: ${meaning}`;
+            modalHighlightMeaningEl.textContent = `「${meaning}」`;
+            
+            // カテゴリのバッジ色を設定
+            let categoryColor = 'text-indigo-600 bg-indigo-50 border-indigo-200';
+            if(category === 'ギリシャ語系') categoryColor = 'text-emerald-600 bg-emerald-50 border-emerald-200';
+            if(category === 'ゲルマン語系') categoryColor = 'text-amber-600 bg-amber-50 border-amber-200';
+            if(category === '接頭辞系') categoryColor = 'text-blue-600 bg-blue-50 border-blue-200';
+            if(category === '接尾辞系') categoryColor = 'text-purple-600 bg-purple-50 border-purple-200';
+            
+            modalCategoryEl.className = `text-[10px] font-bold px-2 py-0.5 rounded border ${categoryColor}`;
+            modalCategoryEl.textContent = category;
+
+            // 辞書リンクの生成
+            linkWeblioEl.href = `https://ejje.weblio.jp/content/${encodeURIComponent(word)}`;
+            linkEtymonlineEl.href = `https://www.etymonline.com/search?q=${encodeURIComponent(word)}`;
+            linkWiktionaryEl.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`;
+            linkGogenEl.href = `https://gogen-ejd.info/?s=${encodeURIComponent(word)}`;
+
+            // モーダルを表示
+            modalEl.classList.remove('hidden');
+        }
+
+        function closeWordModal() {
+            modalEl.classList.add('hidden');
+        }
+
+        // Escapeキーでモーダルを閉じる
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !modalEl.classList.contains('hidden')) {
+                closeWordModal();
+            }
+        });
+
+        // 起動
+        init();
+
+    </script>
+</body>
+</html>
